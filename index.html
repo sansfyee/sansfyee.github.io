@@ -314,31 +314,14 @@
 
     document.getElementById("year").textContent = new Date().getFullYear();
 
-    async function getTagDateLabel(tagName, signal) {
-      if (tagName) {
-        try {
-          const path = tagName.split("/").map(encodeURIComponent).join("/");
-          const ref = await fetch(REPO_API + "/git/ref/tags/" + path, { signal });
-          if (!ref.ok) throw new Error();
-          const { object } = await ref.json();
-          const annotated = object.type === "tag";
-          if (!annotated && object.type !== "commit") throw new Error();
-          const endpoint = annotated ? "/git/tags/" : "/git/commits/";
-          const response = await fetch(REPO_API + endpoint + object.sha, { signal });
-          if (!response.ok) throw new Error();
-          const data = await response.json();
-          const value = annotated ? data.tagger?.date : data.committer?.date;
-          const date = new Date(value);
-          if (value && Number.isFinite(date.getTime())) {
-            return (annotated ? "Tag dátuma: " : "Commit dátuma: ") + date.toLocaleString("hu-HU", {
-              year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit"
-            });
-          }
-        } catch {
-          // A letöltés a tag adatainak hiányában is működik.
-        }
+    function getUploadDateLabel(asset) {
+      const date = new Date(asset.created_at);
+      if (!asset.created_at || !Number.isFinite(date.getTime())) {
+        return "A feltöltés dátuma nem érhető el";
       }
-      return "A tag dátuma nem érhető el";
+      return "Feltöltve: " + date.toLocaleString("hu-HU", {
+        year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit"
+      });
     }
 
     async function loadLatestRelease() {
@@ -378,7 +361,7 @@
         downloadButton.href = asset.browser_download_url;
         downloadLabel.textContent = /\.(exe|msi)$/i.test(asset.name) ? "Windows-telepítő letöltése" : "VX Launcher letöltése";
         note.textContent = asset.name + " · " + (asset.size / 1e6).toLocaleString("hu-HU", { maximumFractionDigits: 1 }) + " MB";
-        updatedEl.textContent = await getTagDateLabel(release.tag_name, controller.signal);
+        updatedEl.textContent = getUploadDateLabel(asset);
       } catch {
         updatedEl.textContent = "A frissítés ellenőrzése sikertelen.";
         note.textContent = "A gomb a " + fallbackVersion + " Windows-telepítőjét tölti le.";
